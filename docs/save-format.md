@@ -30,7 +30,7 @@ The same-looking field can be decimal in one place and raw hex in another. This 
 ## Islands
 
 - **Island list:** `AreaInfo` holds fertilities, owner and the city-name GUID. `AreaManagers/AreaManager_<id>` holds the objects: residences, factories, deposit slots. Unclaimed islands carry full fertility and deposit data.
-- **Workforce** (verified against the island bar): per tier, residents minus the summed workforce upkeep of the buildings, paused buildings excluded. A tier's workforce good is the product in its `PopulationLevel7/PopulationOutputs` asset entry.
+- **Workforce** (verified against the island bar): per tier, residents minus the summed workforce upkeep of the buildings, paused buildings excluded. In one later save the island bar showed this balance plus a flat +100 for every tier, including tiers with no residents on the island; the tooltip names no source and the save field for it is not found. A tier's workforce good is the product in its `PopulationLevel7/PopulationOutputs` asset entry.
 - **Blueprints:** an object with a `StateBits` child is a blueprint. It has no upkeep, workforce or production. `DelayedConstruction` is a component on fire and police stations, not a construction state.
 - **Needs:** `ConsumptionStates` on a residence lists every potential need of the tier, bonus needs included. Each has a state (`CurrentSaturation`) or is empty. Empty means locked, or supply collapsed (verified in game: a good that ran dry lost its state while the need stayed switched on).
 - **Need locks:** `AreaPopulationManager/NeedsUnlockMap` gives locked or unlocked per tier and good. It also marks bonus needs (`IsBonusNeed` in assets) as unlocked, so the report drops bonus needs before it calls a need "collapsed".
@@ -61,6 +61,17 @@ The same-looking field can be decimal in one place and raw hex in another. This 
 - Route goods carry `IsLoading` only when false: absent = load, `00` = unload. Repeated goods at one station are separate cargo slots (`Index`).
 - The shipyard queue is `Shipyard/ConstructionQueue`.
 
+## Items
+
+Checked against one base-game save: the names and counts match what the report prints, not yet compared with the in-game item screens.
+
+- **Island item storage:** `AreaManagers/AreaManager_<id>/AreaItemManager/AreaSlotContainer/SlotList`. One entry per item: `Stack/None/GUID` is the item asset, `Stack/None/ID` its instance id. AI islands have the node too.
+- **Sockets:** every object that can hold items has `ItemContainer/SocketContainer/SocketItems`, one entry per socket. A filled socket has a `GUID`; an empty one has only `ItemReference/ID` of zeros. This covers ships, the Town Hall, the Trade Union and the Harbourmaster's Office.
+- **Ship cargo:** `ItemContainer/SlotContainer/SlotList`. A goods slot has `ProductStackSize`; an item slot has none.
+- `ItemSessionManager/ItemMap` lists every item instance of a session (all owners) by instance id. The report does not need it.
+- **What an item does** is all in assets.xml. `Item/Allocation` says where it fits (`GuildHouse` = Trade Union, `TownHall`, `HarborOffice`, `Museum`, `Zoo`, `BotanicGarden`, `Ship`, `Tradeship`, `Warship`, `SailShip`, `SteamShip`). It is absent on most items: the item template's default applies then, and templates.xml is not extracted, so `items._DEFAULT_ALLOCATION` holds the defaults read off by example. `ItemEffect/EffectTargets` lists target buildings or `ItemEffectTargetPool` assets (pools nest). The effects are the `*Upgrade` nodes. An item used by hand has `ItemAction/ActiveBuff` instead: a separate buff asset that carries the `*Upgrade` nodes.
+- **Effect radius:** the Trade Union asset has `ItemContainer/SocketScopeRadius` 15. The Town Hall and the Harbourmaster's Office take theirs from the template; the report uses 20 and 40, which are not verified.
+
 ## Map
 
 - Ships leave a session from one fixed transfer point, not from the nearest border. For the New World (session 180025) the point toward the Old World is the map corner at (map width, 0). It is the right tip of the diamond minimap. Verified in game.
@@ -77,3 +88,4 @@ The same-looking field can be decimal in one place and raw hex in another. This 
 - The `DistributionPaused` switch.
 - The Old World transfer point.
 - The meaning of the raw influence, difficulty and score values.
+- Items: museum, zoo and botanical garden sockets (no such building was in a decoded save); the default allocation and effect radius that come from templates.xml; item set bonuses (`ItemSocketSet/SetBuff`).

@@ -65,6 +65,54 @@ def _items(node, path, fields):
     return out
 
 
+# Cosmetic leaves inside item upgrades: models, sounds and UI switches, no gameplay effect.
+_UPGRADE_SKIP = {"ChangeModule", "AdditionalModuleSoundLoop", "ForcedFeedbackVariation", "HideBuff"}
+
+
+def _flatten(node, path: str) -> list[list]:
+    """An upgrade subtree as [[path, {leaf tag: text}]]. Leaves that share a parent stay in one group, so
+    Value + Percental, or Product + Amount, are read together."""
+    leaves = {k.tag: (k.text or "").strip() for k in node if len(k) == 0 and (k.text or "").strip() and k.tag not in _UPGRADE_SKIP}
+    out = [[path, leaves]] if leaves else []
+    for k in node:
+        if len(k):
+            out += _flatten(k, f"{path}/{k.tag}")
+    return out
+
+
+def _item_fields(v, e: dict) -> None:
+    """Fields of item assets, effect target pools and socket holders (ships, Trade Union, Town Hall...)."""
+    item = v.find("Item")
+    if item is not None:
+        e["item"] = {k: item.findtext(t) for k, t in (("allocation", "Allocation"), ("rarity", "Rarity"), ("type", "ItemType"),
+                                                      ("set", "ItemSet"), ("group", "ExclusiveGroup"), ("price", "TradePrice"))
+                     if item.findtext(t)}
+        # Items used by hand (a cauldron of stew, a repair kit) carry their effect in a separate buff asset.
+        buff, dur = v.findtext("ItemAction/ActiveBuff"), v.findtext("ItemAction/ActionDuration")
+        if buff and buff.isdigit():
+            e["active_buff"] = int(buff)
+            if dur and dur.isdigit():
+                e["active_ms"] = int(dur)
+    if item is not None or (e.get("template") or "").endswith("Buff"):
+        ups = [x for u in v if u.tag.endswith("Upgrade") for x in _flatten(u, u.tag)]
+        if ups:
+            e["upgrades"] = ups
+    targets = [int(g.text) for g in v.findall("ItemEffect/EffectTargets/Item/GUID") if (g.text or "").isdigit()]
+    if targets:
+        e["effect_targets"] = targets
+    pool = [int(g.text) for g in v.findall("ItemEffectTargetPool/EffectTargetGUIDs/Item/GUID") if (g.text or "").isdigit()]
+    if pool:
+        e["pool"] = pool
+    attrs = {a.findtext("Attribute"): a.findtext("Amount") or "0" for a in v.findall("ExpeditionAttribute/ExpeditionAttributes/Item")
+             if a.findtext("Attribute")}
+    if attrs:
+        e["expedition"] = attrs
+    for tag, key in (("SocketCount", "socket_count"), ("SocketScopeRadius", "socket_radius"), ("SocketAllocation", "socket_allocation")):
+        val = v.findtext(f"ItemContainer/{tag}")
+        if val:
+            e[key] = val
+
+
 def _asset_entry(asset) -> tuple[int, dict] | None:
     std = asset.find("Values/Standard")
     guid = std.findtext("GUID") if std is not None else None
@@ -96,13 +144,14 @@ def _asset_entry(asset) -> tuple[int, dict] | None:
         items = _items(v, path, fields)
         if items:
             e[key] = items
+    _item_fields(v, e)
     return int(guid), e
 
 
 def build_guid_table(force: bool = False) -> dict[int, dict]:
     cache = GAMEDATA / "guid_table.json"
     rda = latest_rda()
-    stamp = f"{rda.name}:{int(rda.stat().st_mtime)}:v4"
+    stamp = f"{rda.name}:{int(rda.stat().st_mtime)}:v6"
     if cache.exists() and not force:
         data = json.loads(cache.read_text())
         if data.get("_stamp") == stamp:

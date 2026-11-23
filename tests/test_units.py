@@ -119,3 +119,48 @@ def test_dlc_ids_reads_both_list_shapes():
     assert dlc_ids(ET.fromstring("<ActiveDLCs>8361000001000000</ActiveDLCs>")) == [24963, 1]
     assert dlc_ids(ET.fromstring("<ActiveDLCs><None>24963</None><None><id>7</id></None></ActiveDLCs>")) == [24963, 7]
     assert dlc_ids(ET.fromstring("<ActiveDLCs>not hex</ActiveDLCs>")) == ["not hex"]
+
+
+def _item_names():
+    from anno_report.gamedata import Names
+    return Names({
+        1: {"name": "smith", "template": "GuildhouseItem", "text": "Smith", "item": {"rarity": "Rare"}, "effect_targets": [10],
+            "upgrades": [["FactoryUpgrade/ProductivityUpgrade", {"Value": "20", "Percental": "1"}],
+                         ["FactoryUpgrade/AdditionalOutput/Item", {"Product": "30", "AdditionalOutputCycle": "5", "Amount": "1"}],
+                         ["ResidenceUpgrade", {"TaxModifierInPercent": "-5"}]]},
+        2: {"name": "stew", "template": "ItemSpecialAction", "text": "Stew", "item": {"allocation": "TownHall"},
+            "active_buff": 3, "active_ms": 300000},
+        3: {"name": "stew buff", "template": "TownhallBuff", "upgrades": [["ResidenceUpgrade", {"AdditionalHappiness": "5"}]]},
+        4: {"name": "letter", "template": "QuestItem", "text": "Letter", "item": {}},
+        10: {"name": "pool", "template": "ItemEffectTargetPool", "text": "All Forges", "pool": [11, 20]},
+        11: {"name": "inner", "template": "ItemEffectTargetPool", "pool": [21, 10]},     # nested, and a cycle back to 10
+        30: {"name": "steel", "template": "Product", "text": "Steel"},
+        1010516: {"name": "guild_house", "template": "Guildhouse", "text": "Trade Union", "socket_radius": "15"},
+    })
+
+
+def test_item_effects_targets_and_fit():
+    from anno_report import items
+    n = _item_names()
+    assert items.allocation(n, 1) == "GuildHouse" and items.fits_label(n, 1) == "Trade Union"   # template default
+    assert items.targets(n, 1) == {20, 21}                      # pools expanded, cycle survived
+    assert items.effects(n, 1) == ["productivity +20%", "extra output: 1 Steel every 5 cycles", "tax modifier -5%"]
+    assert items.effects(n, 2) == ["when used, for 5 min: additional happiness +5"]
+    assert items.allocation(n, 4) is None and items.is_item(n, 4) and not items.is_item(n, 30)
+    assert items.radius_of(n, "GuildHouse") == 15.0
+
+
+def test_best_cluster_uses_midpoints():
+    from anno_report.items import best_cluster
+    # two buildings 28 apart: no circle of radius 15 centred on one covers both, the midpoint does
+    count, centre = best_cluster([(0.0, 0.0), (28.0, 0.0), (100.0, 100.0)], 15.0)
+    assert count == 2 and centre == (14.0, 0.0)
+    assert best_cluster([], 15.0) == (0, None)
+
+
+def test_flatten_groups_sibling_leaves():
+    import lxml.etree as ET
+    from anno_report.gamedata import _flatten
+    node = ET.fromstring("<CultureUpgrade><ChangeModule>1</ChangeModule><AttractivenessUpgrade><Value>20</Value>"
+                         "</AttractivenessUpgrade></CultureUpgrade>")
+    assert _flatten(node, "CultureUpgrade") == [["CultureUpgrade/AttractivenessUpgrade", {"Value": "20"}]]

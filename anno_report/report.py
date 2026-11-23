@@ -6,6 +6,7 @@ import json
 import math
 from pathlib import Path
 
+from . import items
 from .diff import _num
 from .gamedata import MONEY_GUID, Names
 from .save import HUMAN, Island, Save, StockTrend
@@ -322,6 +323,7 @@ def render_markdown(save: Save, trend_rows: list[dict] | None = None) -> str:
     L.append("")
     L.append("Ships crossing between sessions are not listed. Other fleets: " + (other_fleets(save) or "none seen") + ".")
     L.append("")
+    L += items.render(save)
     if save.expeditions:
         L.append("## Expeditions on offer")
         for e in save.expeditions:
@@ -428,6 +430,7 @@ def to_json(save: Save) -> dict:
                   for sh in save.ships if sh.owner == HUMAN],
         "other_fleets": other_fleets(save),
         "expeditions": save.expeditions,
+        "items": items.to_json(save),
         # raw values; meanings not decoded (see CLAUDE.md known unknowns)
         "influence_used_raw": save.influence_used, "difficulty_raw": save.difficulty, "scores_raw": save.scores,
     }

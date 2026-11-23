@@ -51,6 +51,7 @@ class Building:
     blueprint: bool = False               # placed in blueprint mode, not built (StateBits present; same rule as NiHoel)
     maintenance: dict[int, int] = field(default_factory=dict)   # product guid -> amount (coins, workforce)
     outputs: list[int] = field(default_factory=list)
+    sockets: list[int | None] = field(default_factory=list)     # ItemContainer/SocketContainer: item guid per socket, None = empty
 
 
 @dataclass
@@ -85,6 +86,7 @@ class Ship:
     meta_id: int | None     # MetaPersistent/MetaID; trade routes list their ships by this id
     route_id: int | None
     cargo: list[tuple[int, int]]          # (guid, amount); items count as 1
+    sockets: list[int | None] = field(default_factory=list)   # equipped items, None = empty socket
     last_damage_ms: int | None = None
     last_damage_owner: int | None = None
     upkeep: int = 0         # coins per minute, ShipMaintenance/Maintenance in assets.xml
@@ -108,6 +110,7 @@ class Island:
     festival_active: bool = False
     passive_trade: dict = field(default_factory=dict)                      # offers, min_stock, purchases, route_entries
     incidents: list[dict] = field(default_factory=list)                    # active incidents: type, buildings, start building
+    items: list[int] = field(default_factory=list)                         # AreaItemManager: items in the island's item storage
 
     @property
     def storage_capacity(self) -> int:
@@ -340,6 +343,7 @@ class Save:
                 isl.stock[h2i_hex(k.text, signed=False)] = StockTrend(pts, h2i(v.findtext("LastPointTime")) or 0, h2i(v.findtext("Estimation")))
         isl.passive_trade = self._passive_trade(info.find("PassiveTrade"))
         if am is not None:
+            isl.items = [g for g in (h2i(x.text) for x in am.findall("AreaItemManager/AreaSlotContainer/SlotList/None/Stack/None/GUID")) if g]
             for k, v in _kv(am.find("AreaPopulationManager/NeedsUnlockMap")):
                 isl.need_unlocked[h2i_hex(k.text)] = {h2i_hex(p.text, signed=False): (f.text or "").strip("0") != "" for p, f in _kv(v)}
             for k, v in _kv(am.find("AreaIncidentManager/incidentTypeData")):
@@ -408,7 +412,7 @@ class Save:
             dmg_owner = o.findtext("Attackable/LastDamageOwner/id")
             out.append(Ship(g, o.findtext("Nameable/VehicleName") or self.n(g), self.n(g), self.n.template(g),
                             HUMAN if b.owner is None else b.owner,   # the human's ships carry no ParticipantID
-                            sguid, b.pos, h2i(o.findtext("MetaPersistent/MetaID")), h2i(tr.findtext("TradeRouteID")), cargo,
+                            sguid, b.pos, h2i(o.findtext("MetaPersistent/MetaID")), h2i(tr.findtext("TradeRouteID")), cargo, b.sockets,
                             dmg if dmg is not None and dmg >= 0 else None,
                             h2i_hex(dmg_owner) if dmg_owner else None,
                             int(float(self.n.field(g, "ship_maintenance") or 0))))
@@ -435,6 +439,7 @@ class Save:
         b.queue = [(h2i(q.findtext("GUID")), hexf(q.findtext("RemainingTime"), 0.0), hexf(q.findtext("ConstructionTimeAtStart"), 0.0))
                    for q in o.findall("Shipyard/ConstructionQueue/None") if q.findtext("GUID")]
         b.blueprint = o.find("StateBits") is not None
+        b.sockets = [h2i(x.findtext("GUID")) or None for x in o.findall("ItemContainer/SocketContainer/SocketItems/None")]
         res = o.find("Residence7")
         if res is not None:
             b.residents = h2i(res.findtext("ResidentCount"), default=0)

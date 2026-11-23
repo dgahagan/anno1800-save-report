@@ -32,6 +32,7 @@ If `notes/` does not exist, copy `notes.example/` to `notes/` and ask the player
 - `anno_report/extract.py` — RdaConsole + FileDBReader pipeline, cache by sha1
 - `anno_report/gamedata.py` — GUID table from assets.xml/texts (names, needs, maintenance, outputs); `Names.tiers` and `Names.workforce_tier` come from the `PopulationLevel7` assets, so DLC tiers need no code change
 - `anno_report/save.py` — object model: participants, relations, money, sessions, islands (live stock, need locks, incident risk, harbour trade), buildings (warning icons), ships, snapshots, routes, expeditions
+- `anno_report/items.py` — items held and equipped: where each fits, its effects and target buildings from the game data, and the island or ship where it would do the most
 - `anno_report/report.py` — markdown/json rendering; `problems()` is the "problems first" logic
 - `anno_report/diff.py` — save-to-save changes
 - `anno_report/cli.py` — entry point; archives unseen saves into `archive/<profile>/`; `--trend N` reads archive + live saves; `--prune-cache N` trims `cache/`
@@ -52,3 +53,4 @@ If `notes/` does not exist, copy `notes.example/` to `notes/` and ask the player
 - Island storage cap = trading post + depots (`StorageCapacityRegistered`). It matched the fullest goods on three islands, not yet the number in the game UI.
 - `ActiveDLCs` in the save header was empty in every save decoded so far. `save.dlc_ids()` reads two possible list shapes and names an id only when it is a `UplayProduct` asset. The real encoding is unverified until a save with DLC is decoded; expect `id N` in the report line until then.
 - No save with DLC content has been decoded. DLC tiers, workforce and sessions come from the game data and should appear; DLC-only systems (electricity, research, docklands, tourists, airships, palace, irrigation, heat) are not modelled, and the finance estimate ignores them.
+- Items: the "best island" figure counts target buildings inside one circle drawn from building positions; the game measures from building edges. The Trade Union radius (15) is in the game data; Town Hall 20 and Harbourmaster's Office 40 are assumed. Item effects are printed from the raw upgrade values, not from the game's tooltip text. Museum, zoo and botanical garden sockets are unread (no decoded save had one).

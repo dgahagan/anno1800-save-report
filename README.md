@@ -56,7 +56,7 @@ Read [Requirements](#requirements) and [Setup](#setup) for the details.
 
 `./anno-report` writes four files into `reports/`:
 
-- `latest.md` — the main report. Problems come first.
+- `latest.md` — the main report. Problems come first. An Items section lists every item you hold, what it does, and the island or ship where it would do the most.
 - `islands.md` — every island in every session: owner, fertilities, deposits, distance to the session exit and to the nearest pirate harbour. Unclaimed islands are included, so it helps you choose where to settle.
 - `latest.json` — the same data as raw numbers.
 - `diff.md` — what changed since the previous save.
@@ -191,6 +191,7 @@ A savegame contains your Ubisoft account id and your company name. Do not attach
 - The distance to the session exit is known for the New World only.
 - "Needs unlocked but not consumed" cannot tell "ran dry" from "switched off".
 - Diplomacy states 2 (trade rights) and 3 (alliance) are guesses. So are the incident types other than fire.
+- Item advice is an estimate: the best spot for a Trade Union or Town Hall is counted from building positions, and only the Trade Union's radius is in the game data. Museum and zoo sockets are not read.
 - A game patch can change the save format.
 
 [`docs/save-format.md`](docs/save-format.md) records what is known about the format and what is still open.
