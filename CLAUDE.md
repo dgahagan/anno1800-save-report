@@ -42,7 +42,7 @@ If `notes/` does not exist, copy `notes.example/` to `notes/` and ask the player
 - Verified: workforce balance per tier matches the island bar (paused buildings excluded).
 - Finance figures are estimated: residence tax minus building upkeep minus ship upkeep (ships crossing between sessions are missed). The estimate has run several hundred coins per minute above the game. Upper bound only. The save holds no finance figures for the human, only for AIs.
 - Factory productivity uses `ProductionState/Productivity`; `CurrentProductivity` is kept in JSON. Unclear which one the UI shows.
-- Diplomacy state ids: 0 war, 1 peace are certain; 2 = trade rights and 3 = alliance are guesses.
+- Diplomacy state ids: 0 war, 1 peace, 2 trade rights, 3 alliance (all checked in game). State 8 is unknown.
 - Island stock comes from `AreaEconomy/StorageTrends` (one point per 10 s, newest ≤10 s before the save). It matched the island `StrgLrg` values on one island only. Compare one warehouse screen with the report once.
 - Incident type 0 = fire is confirmed by the "Fire!" icon. Riot, illness and explosion are inferred.
 - "Needs unlocked but not consumed" cannot tell "ran dry" from "switched off". `ProductDistributionMap/DistributionPaused` may be the switch; its meaning is unclear.

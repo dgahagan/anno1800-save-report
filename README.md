@@ -190,7 +190,7 @@ A savegame contains your Ubisoft account id and your company name. Do not attach
 - Ships that are crossing between sessions are in no session and are missing from the Ships table.
 - The distance to the session exit is known for the New World only.
 - "Needs unlocked but not consumed" cannot tell "ran dry" from "switched off".
-- Diplomacy states 2 (trade rights) and 3 (alliance) are guesses. So are the incident types other than fire.
+- Diplomacy state 8 is not decoded. The incident types other than fire are guesses.
 - Item advice is an estimate: the best spot for a Trade Union or Town Hall is counted from building positions, and only the Trade Union's radius is in the game data. Museum and zoo sockets are not read.
 - A game patch can change the save format.
 

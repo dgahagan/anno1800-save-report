@@ -13,8 +13,9 @@ from .gamedata import MONEY_GUID, Names
 from .hexutil import h2f, h2i, h2i_hex, hexf, is_hex, pairs_i32, utf16
 
 HUMAN = 0
-# DiplomacyStates ids seen in saves; 0 and 1 are certain, 2 and 3 are best guesses until verified in-game
-DIPLO_STATE = {0: "war", 1: "peace", 2: "trade rights", 3: "alliance?"}
+# DiplomacyStates ids seen in saves, all checked against the in-game Diplomacy screen.
+# State 8 is unknown: both AIs carry it, one before the alliance was formed.
+DIPLO_STATE = {0: "war", 1: "peace", 2: "trade rights", 3: "alliance"}
 # AreaIncidentManager type ids. Inferred 2026-11-10 from the per-building factors (0 has base+density, 1 has
 # residenceHappiness, 6 carries an `Unlocked` flag) and the IncidentType names in assets.xml. Not verified in game.
 # 0 = fire is confirmed: the buildings of a type-0 incident carry the "Fire!" icon (Autosave of 2026-11-01).
