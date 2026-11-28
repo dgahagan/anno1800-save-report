@@ -243,3 +243,11 @@ def test_deficit_for_imported_good_needs_falling_stock():
     save, isl = _balance_save([210] + [150] * 97, routes=[route])
     (d,) = balance.deficits(save, isl)
     assert d.imported and "routes bring it" in balance.describe(save, isl, d)
+
+
+def test_deficit_skipped_when_producer_output_is_full():
+    from anno_report import balance
+    save, isl = _balance_save([217] * 98)
+    save.n.table[8] = {"name": "full", "template": "Icon", "text": "Full Output Storage"}
+    isl.buildings[0].icons = [8]                                  # one Furnace throttled by a full store
+    assert balance.deficits(save, isl) == []

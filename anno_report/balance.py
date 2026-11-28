@@ -21,6 +21,7 @@ from .save import HUMAN, Island, Save, StockTrend
 DEFAULT_CYCLE_S = 30.0
 IMPORT_HORIZON_MINUTES = 120   # a good a route brings is flagged only if it empties within this
 MISSING_GOODS = "Missing Goods"
+OUTPUT_FULL = "Full Output Storage"
 
 
 @dataclass
@@ -30,6 +31,7 @@ class Flow:
     made_by: collections.Counter = field(default_factory=collections.Counter)   # building name -> per minute
     used_by: collections.Counter = field(default_factory=collections.Counter)
     count: collections.Counter = field(default_factory=collections.Counter)     # building name -> how many
+    output_full: bool = False   # a producer shows Full Output Storage: the good is at the cap, output is throttled
 
     @property
     def balance(self) -> float:
@@ -83,6 +85,7 @@ def island_balance(save: Save, isl: Island) -> dict[int, Flow]:
             f.made += a * prod / per
             f.made_by[b.name] += a * prod / per
             f.count[b.name] += 1
+            f.output_full |= any(save.n(i) == OUTPUT_FULL for i in b.icons)
         for p, a in _items(save, b.guid, "inputs"):
             f = flows[p]
             f.used += a * demand / per
@@ -110,7 +113,8 @@ def deficits(save: Save, isl: Island, flows: dict[int, Flow] | None = None) -> l
 
     Only goods the island stores or makes count (not services or deposits). A good no route brings is flagged
     on the rates alone. A good a route brings is flagged only when its stock is also falling and empties within
-    IMPORT_HORIZON_MINUTES, since the deliveries are not counted. A full store is never flagged.
+    IMPORT_HORIZON_MINUTES, since the deliveries are not counted. A full store is never flagged: stock at
+    the registered cap, or a producer showing Full Output Storage (its rate is then throttled, not short).
     """
     flows = island_balance(save, isl) if flows is None else flows
     unload, load = route_goods(save, isl)
@@ -122,7 +126,8 @@ def deficits(save: Save, isl: Island, flows: dict[int, Flow] | None = None) -> l
         t = isl.stock.get(p)
         if t is None and not f.made:
             continue
-        if t is not None and cap and t.amount >= cap:
+        # The registered cap can be wrong (see CLAUDE.md), so a producer's Full Output Storage icon also counts as full.
+        if f.output_full or (t is not None and cap and t.amount >= cap):
             continue
         imported = p in unload
         if imported and (t is None or t.delta >= 0):
