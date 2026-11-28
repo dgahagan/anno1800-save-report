@@ -133,10 +133,15 @@ def test_storage_capacity_bounds_stock(save):
 
 def test_workforce_matches_verified_formula(save):
     # demand comes from workforce product guids; every tier key is a population tier, and supply is its residents
+    # plus the flat Labour Pool bonus of the Expansion influence titles (+50/+100/+200, the same for every tier)
     for isl in save.human_islands():
         pop = isl.population()
+        bonus, buffs = save.workforce_bonus(isl)
+        assert bool(bonus) == bool(buffs)
+        assert set(bonus.values()) <= {50, 100, 200}, (isl.name, bonus)
         for tier, w in save.workforce(isl).items():
-            assert w["available"] == pop.get(tier, 0), (isl.name, tier)
+            assert w["residents"] == pop.get(tier, 0), (isl.name, tier)
+            assert w["available"] == w["residents"] + bonus.get(tier, 0), (isl.name, tier)
             assert w["demand"] >= 0
 
 

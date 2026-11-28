@@ -220,7 +220,13 @@ def render_markdown(save: Save, trend_rows: list[dict] | None = None) -> str:
         L.append(f"- Finances: tax {f['tax_income']:,} · upkeep {f['upkeep']:,} · balance {f['balance']:+,}")
         wf = save.workforce(isl)
         if wf:
-            L.append("- Workforce: " + ", ".join(f"{n(t)} {w['available']}/{w['demand']} needed" for t, w in wf.items()))
+            line = "- Workforce: " + ", ".join(f"{n(t)} {w['available']}/{w['demand']} needed" for t, w in wf.items())
+            _, buffs = save.workforce_bonus(isl)
+            if buffs:
+                amounts = sorted({w["bonus"] for w in wf.values() if w["bonus"]})
+                line += (f" _(available includes {'/'.join(f'+{a}' for a in amounts)} per tier from "
+                         f"{', '.join(n(b) for b in buffs)}: the in-game Labour Pool)_")
+            L.append(line)
         h = isl.happiness
         if h:
             L.append(f"- Happiness {h.get('avgHappiness') or 0:.0f} · attractiveness {h.get('attractiveness')} · pollution {h.get('pollution') or 0:.1f}")

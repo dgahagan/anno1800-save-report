@@ -190,6 +190,18 @@ class Names:
         workforce = {int(o["Product"]): t for t in tiers for o in self.table[t].get("population_outputs", []) if o.get("Product")}
         return tiers, workforce
 
+    def workforce_deltas(self, buff: int) -> dict[int, int]:
+        """Tier -> flat workforce a buff adds to each island (`DistributionUpgrade/AddDeltas` on a workforce good).
+        The Expansion influence titles carry these: +50 / +100 / +200 for each tier."""
+        out: dict[int, int] = {}
+        for path, leaves in self.field(buff, "upgrades") or []:
+            if path != "DistributionUpgrade/AddDeltas/Item" or not (leaves.get("Product") or "").isdigit():
+                continue
+            tier = self.workforce_tier.get(int(leaves["Product"]))
+            if tier is not None:
+                out[tier] = out.get(tier, 0) + int(leaves.get("Amount") or 0)
+        return out
+
     def tier_sorted(self, guids) -> list[int]:
         """Tier guids in display order; guids that are not known tiers keep their place at the end."""
         guids = list(guids)

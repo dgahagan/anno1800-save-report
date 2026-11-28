@@ -39,7 +39,7 @@ If `notes/` does not exist, copy `notes.example/` to `notes/` and ask the player
 - `docs/save-format.md` — what is known about the save format, and what is still open
 
 ## Known unknowns (verify in-game before trusting)
-- Verified: workforce balance per tier matches the island bar (paused buildings excluded).
+- Verified: workforce balance per tier matches the island bar (paused buildings excluded), once the Expansion influence title bonus (`Save.workforce_bonus`, the in-game Labour Pool) is added.
 - Finance figures are estimated: residence tax minus building upkeep minus ship upkeep (ships crossing between sessions are missed). The estimate has run several hundred coins per minute above the game. Upper bound only. The save holds no finance figures for the human, only for AIs.
 - Factory productivity uses `ProductionState/Productivity`; `CurrentProductivity` is kept in JSON. Unclear which one the UI shows.
 - Diplomacy state ids: 0 war, 1 peace, 2 trade rights, 3 alliance (all checked in game). State 8 is unknown.

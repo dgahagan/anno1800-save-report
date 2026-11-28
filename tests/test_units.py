@@ -112,6 +112,25 @@ def test_tiers_and_workforce_come_from_game_data():
     assert n.tier_sorted({999, 15000000, 42}) == [15000000, 999, 42]     # an unknown guid is kept, at the end
 
 
+def test_workforce_deltas_read_influence_title_buffs():
+    from anno_report.gamedata import Names
+    def tier(name, product):
+        return {"name": name, "template": "PopulationLevel7", "population_outputs": [{"Product": str(product), "Amount": "100"}]}
+    item = "DistributionUpgrade/AddDeltas/Item"
+    n = Names({
+        15000000: tier("Moderate Population 1", 1010052),
+        15000005: tier("Colony01 Population 1", 1010366),
+        191302: {"name": "ExpansionBuffModerate3", "template": "InfluenceTitleBuff",
+                 "upgrades": [[item, {"Product": "1010052", "Amount": "200"}]]},
+        192935: {"name": "ExpansionFakeBuff3", "template": "InfluenceTitleBuff",
+                 "upgrades": [[item, {"Product": "21985", "Amount": "200"}]]},     # not a workforce good: ignored
+        191296: {"name": "MaintenanceBuff", "template": "InfluenceTitleBuff",
+                 "upgrades": [["BuildingUpgrade/MaintenanceUpgrade", {"Value": "-3", "Percental": "1"}]]},
+    })
+    assert n.workforce_deltas(191302) == {15000000: 200}
+    assert n.workforce_deltas(192935) == {} and n.workforce_deltas(191296) == {}
+
+
 def test_dlc_ids_reads_both_list_shapes():
     import lxml.etree as ET
     from anno_report.save import dlc_ids

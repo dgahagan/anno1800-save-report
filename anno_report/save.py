@@ -149,6 +149,7 @@ class Session:
     islands: list[Island]
     total_time_ms: int | None
     ships: list[Ship] = field(default_factory=list)
+    effects: list[int] = field(default_factory=list)   # buff guids aimed at the human in this session (influence titles...)
 
 
 @dataclass
@@ -304,7 +305,18 @@ class Save:
             play = tuple(int(x) for x in (mt.findtext("PlayableArea") or "").split()) if mt is not None else None
             islands = [self._island(guid, gsm, k.text, v) for k, v in self._area_infos(gsm)]
             out.append(Session(guid, self.n(guid), size or None, play or None, islands,
-                               h2i(gsm.findtext("SessionTotalTime")), self._ships(guid, gsm)))
+                               h2i(gsm.findtext("SessionTotalTime")), self._ships(guid, gsm), self._session_effects(gsm)))
+        return out
+
+    @staticmethod
+    def _session_effects(gsm) -> list[int]:
+        """ItemSessionManager/AdditionalSessionEffects aimed at the human: effect guids, each once, in save order."""
+        out: list[int] = []
+        for e in gsm.findall("ItemSessionManager/AdditionalSessionEffects/None"):
+            pid = h2i_hex(e.findtext("targetParticipant/id"))
+            eff = (e.findtext("effect") or "").strip()
+            if pid == HUMAN and eff.isdigit() and int(eff) not in out:
+                out.append(int(eff))
         return out
 
     @staticmethod
@@ -626,17 +638,37 @@ class Save:
         tax, upkeep = sum(f["tax_income"] for f in fin), sum(f["upkeep"] for f in fin)
         return {"tax_income": tax, "upkeep": upkeep, "ship_upkeep": ships, "balance": tax - upkeep - ships}
 
+    def workforce_bonus(self, island: Island) -> tuple[dict[int, int], list[int]]:
+        """(tier -> flat workforce added by session buffs, the buff guids that add it). The Expansion influence
+        titles add +50/+100/+200 to every tier of every island; the game shows this as "Labour Pool".
+        A session lists the buffs of all regions, and the New World buff also names the DLC Artista tier, so only
+        tiers with residents on some human island of this session count. The game shows the bonus on islands where
+        that tier has no residents (checked: 80 Farmers only, yet Workers, Artisans and Engineers +200)."""
+        sess = next((s for s in self.sessions if s.guid == island.session_guid), None)
+        if sess is None or island.owner != HUMAN:
+            return {}, []
+        living = {t for i in sess.islands if i.owner == HUMAN for t, k in i.population().items() if k}
+        bonus: collections.Counter = collections.Counter()
+        used = []
+        for buff in sess.effects:
+            deltas = {t: a for t, a in self.n.workforce_deltas(buff).items() if t in living}
+            if deltas:
+                bonus.update(deltas)
+                used.append(buff)
+        return dict(bonus), used
+
     def workforce(self, island: Island) -> dict[int, dict]:
-        """Per tier: available (= residents) vs demanded (sum of building workforce maintenance)."""
+        """Per tier: available (= residents + influence bonus) vs demanded (sum of building workforce maintenance)."""
         pop = island.population()
+        bonus, _ = self.workforce_bonus(island)
         demand: collections.Counter = collections.Counter()
         for b in island.buildings:
             for prod, amt in b.maintenance.items():
                 if prod in self.n.workforce_tier:
                     demand[self.n.workforce_tier[prod]] += amt
         out = {}
-        for tier in self.n.tier_sorted(set(pop) | set(demand)):
-            d = demand.get(tier, 0)
-            if pop.get(tier) or d:
-                out[tier] = {"available": pop.get(tier, 0), "demand": d}
+        for tier in self.n.tier_sorted(set(pop) | set(demand) | set(bonus)):
+            d, r, extra = demand.get(tier, 0), pop.get(tier, 0), bonus.get(tier, 0)
+            if r or d or extra:
+                out[tier] = {"available": r + extra, "demand": d, "residents": r, "bonus": extra}
         return out
