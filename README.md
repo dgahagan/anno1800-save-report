@@ -26,6 +26,7 @@
 `anno-report` decodes the newest save and writes the game state as Markdown and JSON: treasury, population, problems, every island, trade routes, ships and diplomacy. The report is made for an AI assistant such as [Claude Code](https://claude.com/claude-code), and it is also readable on its own.
 
 - **Problems first.** Idle factories, game warning icons, unmet needs and goods that will run out soon come at the top.
+- **Supply balance.** Each island's factories are summed from the game data (cycle time × productivity), so a chain that uses more than it makes is flagged while the stock is still high. Residents and trade routes are not counted.
 - **Every island.** Population, workforce balance, needs, production, stock and stock trends for each island you own.
 - **Settling help.** Fertilities, deposits and distances for every island in every session, including unclaimed ones.
 - **History.** Each run archives saves it has not seen, so you can diff against the previous save or build a trend table, even after the game rotates its autosaves away.
@@ -76,6 +77,7 @@ Saved 2026-11-01 01:10 · game time 4h41m · build 1412158 · decode 42s · sha 
 - Northaven: low productivity at Coal Mine x2, Grain Farm, Furnace.
 - Northaven: game warnings: Full Output Storage at Grain Farm x2; Missing Goods at Cannery; No Warehouse in Range at Furnace.
 - Northaven: Artisans get no Fur Coats (37 houses; the need is unlocked, so it ran dry or is switched off).
+- Northaven: Steel used faster than made: 8.0/min made, 9.3/min used (Sewing Machine Factory x2 8.0, Steelworks 1.3): -1.3/min; stock 140 lasts about 108 min.
 - Northaven: Clay stock fell 47 → 8 in 20 min; empty in about 4 min at this rate.
 
 ## Your islands

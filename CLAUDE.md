@@ -33,6 +33,7 @@ If `notes/` does not exist, copy `notes.example/` to `notes/` and ask the player
 - `anno_report/gamedata.py` — GUID table from assets.xml/texts (names, needs, maintenance, outputs); `Names.tiers` and `Names.workforce_tier` come from the `PopulationLevel7` assets, so DLC tiers need no code change
 - `anno_report/save.py` — object model: participants, relations, money, sessions, islands (live stock, need locks, incident risk, harbour trade), buildings (warning icons), ships, snapshots, routes, expeditions
 - `anno_report/items.py` — items held and equipped: where each fits, its effects and target buildings from the game data, and the island or ship where it would do the most
+- `anno_report/balance.py` — per-island factory supply balance (made/used per minute from cycle time × productivity) and the deficit check used by `problems()`
 - `anno_report/report.py` — markdown/json rendering; `problems()` is the "problems first" logic
 - `anno_report/diff.py` — save-to-save changes
 - `anno_report/cli.py` — entry point; archives unseen saves into `archive/<profile>/`; `--trend N` reads archive + live saves; `--prune-cache N` trims `cache/`
@@ -41,6 +42,7 @@ If `notes/` does not exist, copy `notes.example/` to `notes/` and ask the player
 ## Known unknowns (verify in-game before trusting)
 - Verified: workforce balance per tier matches the island bar (paused buildings excluded), once the Expansion influence title bonus (`Save.workforce_bonus`, the in-game Labour Pool) is added.
 - Finance figures are estimated: residence tax minus building upkeep minus ship upkeep (ships crossing between sessions are missed). The estimate has run several hundred coins per minute above the game. Upper bound only. The save holds no finance figures for the human, only for AIs.
+- Supply balance counts factories only. Residents are left out because the unit of `PopulationInputs/Amount` is unsettled (see `docs/save-format.md`). Trade routes, traders, construction, power plants and items that change inputs or outputs are not counted; a good a route brings is flagged only when its stock also falls. A factory with Missing Goods is counted at the best productivity of its kind on the island.
 - Factory productivity uses `ProductionState/Productivity`; `CurrentProductivity` is kept in JSON. Unclear which one the UI shows.
 - Diplomacy state ids: 0 war, 1 peace, 2 trade rights, 3 alliance (all checked in game). State 8 is unknown.
 - Island stock comes from `AreaEconomy/StorageTrends` (one point per 10 s, newest ≤10 s before the save). It matched the island `StrgLrg` values on one island only. Compare one warehouse screen with the report once.

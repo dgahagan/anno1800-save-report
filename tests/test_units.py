@@ -183,3 +183,63 @@ def test_flatten_groups_sibling_leaves():
     node = ET.fromstring("<CultureUpgrade><ChangeModule>1</ChangeModule><AttractivenessUpgrade><Value>20</Value>"
                          "</AttractivenessUpgrade></CultureUpgrade>")
     assert _flatten(node, "CultureUpgrade") == [["CultureUpgrade/AttractivenessUpgrade", {"Value": "20"}]]
+
+
+def _balance_save(stock_points, routes=()):
+    """A one-island save: 5 Furnaces at 200% (20 steel/min) against 3 Sewing Machine and 2 Bicycle Factories
+    at 200% (12 + 8) and one Steelworks (45 s, 2.67), as on the save where steel ran out unnoticed."""
+    import collections
+    import types
+    from anno_report.gamedata import Names
+    from anno_report.save import Building, Island, StockTrend
+    def fac(name, inputs, outputs, cycle=None):
+        e = {"name": name, "template": "FactoryBuilding7", "text": name,
+             "inputs": [{"Product": str(p), "Amount": "1"} for p in inputs],
+             "outputs": [{"Product": str(p), "Amount": "1"} for p in outputs]}
+        return e | ({"cycle_time": cycle} if cycle else {})
+    n = Names({
+        1: {"name": "steel", "template": "Product", "text": "Steel"},
+        2: {"name": "iron", "template": "Product", "text": "Iron"},
+        3: {"name": "beams", "template": "Product", "text": "Steel Beams"},
+        9: {"name": "missing", "template": "Icon", "text": "Missing Goods"},
+        10: fac("Furnace", [2], [1]),                     # no CycleTime: the 30 s template default
+        11: fac("Sewing Machine Factory", [1], [4]),
+        12: fac("Bicycle Factory", [1], [5]),
+        13: fac("Steelworks", [1], [3], cycle="45"),
+    })
+    def b(guid, prod, paused=False, icons=()):
+        return Building(guid, n(guid), "FactoryBuilding7", None, None, productivity=prod, paused=paused, icons=list(icons))
+    blds = ([b(10, 2.0) for _ in range(5)] + [b(11, 2.0) for _ in range(3)] + [b(12, 2.0), b(12, 1.5, icons=[9])]
+            + [b(13, 2.0), b(13, 0.0, paused=True)])
+    isl = Island(1, 7, "Testisle", 0, [], collections.Counter(), blds, None, {},
+                 stock={1: StockTrend(stock_points, 0, None)})
+    save = types.SimpleNamespace(n=n, routes=list(routes))
+    return save, isl
+
+
+def test_factory_balance_counts_starved_and_skips_paused():
+    from anno_report import balance
+    save, isl = _balance_save([217] * 97 + [210])
+    f = balance.island_balance(save, isl)[1]
+    assert round(f.made, 2) == 20.0
+    # the starved Bicycle Factory (150%, Missing Goods) counts at the best rate of its kind, 200%; the paused Steelworks counts 0
+    assert round(f.used, 2) == round(12 + 8 + 60 / 45 * 2, 2)
+    assert f.count["Bicycle Factory"] == 2 and "Steelworks" in f.used_by
+
+
+def test_deficit_flagged_while_stock_is_high():
+    from anno_report import balance
+    save, isl = _balance_save([217] * 97 + [210])
+    (d,) = balance.deficits(save, isl)
+    assert d.product == 1 and not d.imported and 78 < d.minutes_left < 80     # 210 at -2.67/min
+    assert "Steel used faster than made: 20.0/min made, 22.7/min used" in balance.describe(save, isl, d)
+
+
+def test_deficit_for_imported_good_needs_falling_stock():
+    from anno_report import balance
+    route = {"owner": 0, "ships": 1, "stations": [{"area_id": 7, "goods": [(1, 50, False)]}]}
+    save, isl = _balance_save([210] * 98, routes=[route])
+    assert balance.deficits(save, isl) == []                     # a route brings it and stock holds: not flagged
+    save, isl = _balance_save([210] + [150] * 97, routes=[route])
+    (d,) = balance.deficits(save, isl)
+    assert d.imported and "routes bring it" in balance.describe(save, isl, d)

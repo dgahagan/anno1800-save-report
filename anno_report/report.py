@@ -6,7 +6,7 @@ import json
 import math
 from pathlib import Path
 
-from . import items
+from . import balance, items
 from .diff import _num
 from .gamedata import MONEY_GUID, Names
 from .save import HUMAN, Island, Save, StockTrend
@@ -139,7 +139,13 @@ def problems(save: Save) -> list[str]:
             out.append(f"{isl.name}: game warnings: " + "; ".join(f"{w} at {bn}" + (f" x{k}" if k > 1 else "") for (w, bn), k in warn.most_common(10)) + ".")
         for tier, p, k in need_status(save, isl)[1]:
             out.append(f"{isl.name}: {save.n(tier)} get no {save.n(p)} ({k} houses; the need is unlocked, so it ran dry or is switched off).")
+        flows = balance.island_balance(save, isl)
+        short = balance.deficits(save, isl, flows)
+        out.extend(balance.describe(save, isl, d) for d in short)
+        flagged = {d.product for d in short}
         for p, t, left in stock_running_out(isl):
+            if p in flagged:
+                continue
             out.append(f"{isl.name}: {save.n(p)} stock fell {t.points[0]} → {t.amount} in {t.minutes:.0f} min; empty in about {left:.0f} min at this rate.")
         needs = island_needs(save, isl)
         bad = [(save.n(p), s) for p, s in needs.items() if s < 0.6]
@@ -261,6 +267,12 @@ def render_markdown(save: Save, trend_rows: list[dict] | None = None) -> str:
         for b in isl.buildings:
             if b.queue:
                 L.append(f"- {b.name} is building: " + ", ".join(f"{n(g)} ({_ms(int(rem))} left)" if rem >= 60000 else f"{n(g)} (under 1 min left)" for g, rem, _ in b.queue))
+        flows = balance.island_balance(save, isl)
+        neg = sorted(((p, f) for p, f in flows.items() if f.used > f.made + 0.05 and (p in isl.stock or f.made)),
+                     key=lambda pf: pf[1].balance)
+        if neg:
+            L.append("- Factory supply, made/used per min where use is higher (residents and routes not counted): "
+                     + ", ".join(f"{n(p)} {f.made:.1f}/{f.used:.1f}" for p, f in neg))
         if isl.stock:
             window = max(t.minutes for t in isl.stock.values())
             cap = isl.storage_capacity
@@ -268,12 +280,20 @@ def render_markdown(save: Save, trend_rows: list[dict] | None = None) -> str:
             if cap:
                 L.append(f"- Storage: {cap} per good" + (f"; full: {', '.join(full)}" if full else "; nothing is full"))
             L.append(f"- Stock now, as `stock (change over the last {window:.0f} min)`: " + ", ".join(
-                f"{n(p)} {t.amount}" + (f" ({t.delta:+})" if t.delta else "") for p, t in sorted(isl.stock.items(), key=lambda kv: n(kv[0])) if t.amount or t.delta))
+                f"{n(p)} {t.amount}" + (f" ({t.delta:+})" if t.delta else "") for p, t in sorted(isl.stock.items(), key=lambda kv: n(kv[0]))
+                if t.amount or t.delta or flows.get(p, balance.Flow()).used))
         snap = save.snapshots.get(isl.area_id)
+        # A good at 0 for the whole trend window has no StorageTrends entry; the statistics still list it at 0.
+        empty = sorted(n(p) for p, f in flows.items() if f.used and p not in isl.stock and snap and snap.amount.get(p) == 0)
+        if empty:
+            L.append(f"- No stock of goods local factories use: {', '.join(empty)}")
         if snap:
-            flows = [p for p in sorted(set(snap.generation) | set(snap.consumption), key=lambda p: n(p)) if snap.generation.get(p) or snap.consumption.get(p)]
-            L.append(f"- Statistics snapshot at {_ms(snap.time_ms)} (+produced/-consumed per interval): " + ", ".join(
-                f"{n(p)} +{snap.generation.get(p) or 0}/-{snap.consumption.get(p) or 0}" for p in flows))
+            stat = [p for p in sorted(set(snap.generation) | set(snap.consumption), key=lambda p: n(p)) if snap.generation.get(p) or snap.consumption.get(p)]
+            def fig(x):
+                return "?" if x is None else x
+            L.append(f"- Statistics snapshot at {_ms(snap.time_ms)} (+produced/-consumed per minute; ? = the game left the figure out, "
+                     f"as it does for steel use): " + ", ".join(
+                f"{n(p)} +{fig(snap.generation.get(p))}/-{fig(snap.consumption.get(p))}" for p in stat))
         pt = isl.passive_trade
         if pt.get("offers") or pt.get("min_stock"):
             bits = []
@@ -465,6 +485,11 @@ def to_json(save: Save) -> dict:
                                      "outputs": [n(x) for x in b.outputs]} for b in isl.factories()]
                 idd["stock"] = {n(p): {"amount": t.amount, "delta": t.delta, "minutes": t.minutes, "estimation": t.estimation}
                                 for p, t in isl.stock.items()}
+                idd["factory_balance"] = {n(p): {"made": round(f.made, 2), "used": round(f.used, 2),
+                                                 "made_by": {k: round(v, 2) for k, v in f.made_by.items()},
+                                                 "used_by": {k: round(v, 2) for k, v in f.used_by.items()}}
+                                          for p, f in balance.island_balance(save, isl).items()}
+                idd["supply_deficits"] = [balance.describe(save, isl, d) for d in balance.deficits(save, isl)]
                 idd["warnings"] = [{"warning": w, "building": bn, "count": k} for (w, bn), k in island_warnings(save, isl).most_common()]
                 locked, collapsed = need_status(save, isl)
                 idd["needs_locked"] = {n(t): [n(p) for p in ps] for t, ps in locked.items()}
